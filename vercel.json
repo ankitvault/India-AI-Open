@@ -1,1 +1,18 @@
-{"framework":null,"buildCommand":"node build.mjs","outputDirectory":"dist","installCommand":"echo Static frontend"}
+{
+  "framework": null,
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "dist",
+  "installCommand": "echo Static frontend",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://india-ai-open-3q8y.onrender.com/api/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+    }
+  ]
+}

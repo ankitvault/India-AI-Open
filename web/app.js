@@ -23,19 +23,28 @@ function error(e){
   $('notice').hidden = !e
   $('notice').textContent = e?.message || ''
 }
+// Vercel forwards /api to Render. Local static servers call the configured API directly.
+const apiOrigin = ['localhost','127.0.0.1'].includes(location.hostname) ? window.API_URL : ''
 async function api(path, data){
   const auth = chatId ? 'Chat '+chatId : token ? 'Bearer '+token : 'Demo '+localStorage.demo
   let res
   try {
-    res = await fetch(window.API_URL+'/api/'+path,{
+    res = await fetch(apiOrigin+'/api/'+path,{
       method:data?'POST':'GET', cache:'no-store', headers:{Authorization:auth,'Content-Type':'application/json'},
       body:data?JSON.stringify(data):undefined, signal:AbortSignal.timeout(90000)
     })
-  } catch {
-    throw Error('Cannot reach Render. Check the backend URL and allowed origin. Retrying automatically.')
+  } catch (cause) {
+    if(!navigator.onLine) throw Error('You are offline. Reconnect to resume updates.')
+    if(cause.name==='TimeoutError') throw Error('The server took too long to respond. Refreshing the conversation.')
+    throw Error('The network request failed. Check your connection. Updates will retry automatically.')
   }
-  const result = await res.json().catch(()=>({}))
-  if(!res.ok) throw Error(typeof result.detail==='string'?result.detail:'Request failed ('+res.status+')')
+  const result = await res.json().catch(()=>null)
+  if(!res.ok){
+    const message = typeof result?.detail==='string' ? result.detail :
+      'The service returned HTTP '+res.status+'. Please try again shortly.'
+    throw Object.assign(Error(message),{code:res.status})
+  }
+  if(result===null && !data) throw Error('Unexpected server response. Please reload the dashboard.')
   return result
 }
 function metrics(m){
@@ -150,11 +159,11 @@ async function refresh(){
       metrics(data.metrics)
       queue()
       await detail()
-      status(data.sync,!data.sync.includes('unavailable'))
+      status(data.sync==='Simulated'?'Demo connected':data.sync,!data.sync.includes('unavailable'))
     }
     if($('notice').dataset.network)error()
   }catch(e){
-    status('Disconnected')
+    status(!navigator.onLine?'Offline':e.code===401?'Sign in required':e.code?'HTTP '+e.code:'Reconnecting...')
     $('notice').dataset.network='yes'
     error(e)
   }finally{refreshing=false}
@@ -208,3 +217,4 @@ if(chatId){
 refresh()
 setInterval(refresh,5000)
 window.onfocus=refresh
+window.ononline=refresh

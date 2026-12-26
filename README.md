@@ -39,8 +39,9 @@ out of Git. See [.env.example](.env.example) for server settings.
 
 ## Deployment
 
-Vercel uses the repository root and vercel.json. The build copies web into
-dist and reads only VITE_API_URL, defaulting to the Render origin above.
+Vercel uses the repository root and vercel.json. Vercel forwards /api requests to Render using the rewrite in vercel.json.
+Local static builds use VITE_API_URL. If the Render hostname changes,
+update the rewrite destination as well.
 No secret belongs in the frontend. Redeploy after environment changes.
 
 Render uses one Python worker. Build with `pip install -r requirements.txt`.
