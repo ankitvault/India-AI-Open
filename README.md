@@ -9,7 +9,7 @@ to the transport management system (TMS).
 | Milestone | Status |
 | --- | --- |
 | Discovery, scope, and delivery roadmap | Complete |
-| Application foundation and persistence | Planned |
+| Application foundation and persistence | Complete |
 | Resilient, idempotent TMS integration | Planned |
 | Multilingual conversation agent and eval harness | Planned |
 | Shipment timeline and operations console | Planned |
@@ -61,3 +61,23 @@ The local pilot pack is intentionally not checked in because it contains
 customer data. It includes the client brief, kick-off transcript, 2,000 NDRs,
 and 300 labeled conversations. The mock TMS documentation is at
 <https://d2fx6o52qv8n2b.cloudfront.net/>.
+
+## Local development
+
+Use Python 3.12. From the repository root in PowerShell run
+
+```powershell
+py -3.12 -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt pytest httpx
+.venv/Scripts/python.exe -m pytest -q
+.venv/Scripts/python.exe -m uvicorn app.api.main:app --env-file .env.example
+```
+
+Check GET /health at http://localhost:8000/health. Startup creates the SQLite
+file at DATABASE_PATH. Copy .env.example to .env and change the command to
+--env-file .env for private settings. Evaluation routes are still pending.
+
+## AI usage log
+
+Codex helped revise the reverted FastAPI and SQLite setup and test startup
+validation and persistence across restarts.
