@@ -8,3 +8,4 @@ htmlcov/
 data/raw/
 data/private/
 data/*.db*
+dist/

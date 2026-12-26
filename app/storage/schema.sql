@@ -67,3 +67,11 @@ CREATE TABLE IF NOT EXISTS chat_context (
     city TEXT NOT NULL,
     draft TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS by_shipment ON conversations(shipment_id);
+CREATE INDEX IF NOT EXISTS transcript ON messages(conversation_id, direction);
+CREATE INDEX IF NOT EXISTS shipment_actions ON actions(shipment_id);
+CREATE TABLE IF NOT EXISTS reminders (
+    conversation_id TEXT PRIMARY KEY REFERENCES conversations(id),
+    sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

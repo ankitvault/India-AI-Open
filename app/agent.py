@@ -93,13 +93,17 @@ def address(text, previous, city):
     return fields
 
 
+def is_stop(value):
+    return re.fullmatch(r"(please\s+)?stop(?: bhejna band karo| please| messaging me| sending messages)?[.! ]*|unsubscribe|बंद करो|நிறுத்து", value.strip().lower()) is not None
+
+
 def respond(text, lang, reason, city, draft, today, serviceable):
     """Return the reply, next draft and optional confirmed TMS operation."""
     value = text.strip().lower()
     def has(*words):
         return any(word in value for word in words)
 
-    if re.fullmatch(r"(please\s+)?stop(?: bhejna band karo| please| messaging me| sending messages)?[.! ]*|unsubscribe|बंद करो|நிறுத்து", value):
+    if is_stop(value):
         return "", {}, "opt-out"
     if has("bekaar", "go to hell", "idiot", "useless", "pagal", "बेकार", "பயனற்ற", "தொல்லை"):
         return say(lang, "Sorry for the trouble. We'll close this chat.", "Maaf kijiye, chat band kar rahe hain.",

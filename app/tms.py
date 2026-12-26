@@ -69,6 +69,11 @@ class TMS:
             headers["Idempotency-Key"] = key
         for attempt in range(4):
             self.limit.acquire()
+            if key:
+                with connect(self.database) as db:
+                    db.execute("""INSERT INTO timeline_events
+                        SELECT lower(hex(randomblob(16))), shipment_id, 'tms.attempt',
+                               'system', NULL, CURRENT_TIMESTAMP FROM actions WHERE id=?""", (key,))
             try:
                 response = self.http.request(
                     "POST" if key else "GET", BASE + path,

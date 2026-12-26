@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 import httpx
 from pydantic import BaseModel, Field, SecretStr
 
-from app.agent import language, opening, respond, say
+from app.agent import is_stop, language, opening, respond, say
 from app.storage.database import connect
 from app.tms import TMS
 
@@ -26,11 +26,11 @@ class Message(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
-def record(db, cid, sid, direction, text):
+def record(db, cid, sid, direction, text, actor=None):
     mid = uuid4().hex
     db.execute("INSERT INTO messages VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)",
                (mid, cid, direction, text))
-    actor = "customer" if direction == "inbound" else "agent"
+    actor = actor or ("customer" if direction == "inbound" else "agent")
     db.execute("INSERT INTO timeline_events VALUES (?, ?, 'message', ?, ?, CURRENT_TIMESTAMP)",
                (mid, sid, actor, mid))
 
@@ -45,9 +45,13 @@ def start(body: Start, request: Request):
     key = body.tms_api_key.get_secret_value()
     if not key or not key.isascii() or not key.isprintable() or key != key.strip():
         raise HTTPException(400, "Invalid key")
+    tms = TMS(state.http, key, state.settings.database)
+    return begin(state, tms, body.awb)
+
+
+def begin(state, tms, awb, event=None):
     path = state.settings.database
-    tms = TMS(state.http, key, path)
-    sid = tms.shipment_id(body.awb)
+    sid = tms.shipment_id(awb)
     with locks[hash(sid) % len(locks)]:
         with connect(path) as db:
             row = db.execute("""SELECT c.id, c.opted_out, m.text FROM conversations c
@@ -57,7 +61,7 @@ def start(body: Start, request: Request):
             state.sessions[row["id"]] = tms
             return {"conversation_id": row["id"], "messages": replies(None if row["opted_out"] else row["text"])}
         try:
-            event = next((e for e in tms.open_events(body.awb) if e["awb"] == body.awb), None)
+            event = event or next((e for e in tms.open_events(awb) if e["awb"] == awb), None)
         except httpx.HTTPError:
             raise HTTPException(502, "Shipment lookup failed") from None
         if not event:
@@ -78,7 +82,10 @@ def start(body: Start, request: Request):
 
 @router.post("/{cid}/messages")
 def message(cid: str, body: Message, request: Request):
-    state = request.app.state
+    return deliver(request.app.state, cid, body)
+
+
+def deliver(state, cid, body):
     tms = state.sessions.get(cid)
     if not tms:
         raise HTTPException(404, "Start the conversation again")
@@ -93,6 +100,9 @@ def message(cid: str, body: Message, request: Request):
             if row["opted_out"]:
                 return {"messages": []}
             record(db, cid, sid, "inbound", body.text)
+            if row["human_takeover"] or row["state"] == "closed":
+                if not is_stop(body.text):
+                    return {"messages": []}
         lang = language(body.text, row["lang"])
         draft = json.loads(row["draft"])
         try:
@@ -116,6 +126,9 @@ def message(cid: str, body: Message, request: Request):
             try:
                 tms.write(row["awb"], action, draft.get("body", {}), cid + ":" + action)
             except httpx.HTTPError:
+                with connect(path) as db:
+                    db.execute("""INSERT INTO timeline_events VALUES
+                        (?, ?, 'tms.unconfirmed', 'system', NULL, CURRENT_TIMESTAMP)""", (uuid4().hex, sid))
                 if stop:
                     return {"messages": []}
                 raise HTTPException(502, "Write unconfirmed. Retry this confirmation.") from None

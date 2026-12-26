@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff713d' d='M16 0 31 8v16L16 32 1 24V8Z'/%3E%3C/svg%3E">
+<title>Dellivery · Rescue desk</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/config.js"></script>
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><nav>
+<div class="logo"><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path fill="#ff713d" stroke="none" d="M18 0 34 9V27L18 36 2 27V9Z"/><path d="m3 9 15 9 15-9M18 18v17M11 5l15 9v7"/></svg>Dellivery</div>
+<span id="product">Rescue desk</span>
+<div class="spacer"></div><span id="status">Connecting…</span>
+<button id="mode">Live sign in</button>
+</nav></header>
+<main>
+<div id="notice" role="alert" hidden></div>
+<section id="desk">
+<div class="title"><h1>Delivery exceptions</h1><span id="badge">Demo workspace</span><div class="spacer"></div><button id="reset">New demo</button></div>
+<div id="metrics"></div>
+<div class="grid">
+<aside>
+<div class="row"><h2>Shipment queue</h2><span id="count"></span></div>
+<div class="filters"><input id="search" type="search" placeholder="Search AWB or city" aria-label="Search shipments">
+<select id="filter" aria-label="Filter status"><option>All cases</option><option>Open</option><option>Human</option><option>Resolved</option><option>Opted out</option><option>Pending</option><option>Closed</option></select></div>
+<div id="queue"></div>
+</aside>
+<article id="detail">
+<div class="row"><div><h2 id="awb">Loading shipments…</h2><small id="reason">Waiting for Render</small></div><div class="spacer"></div><button id="take" class="primary" disabled>Take over</button></div>
+<div class="row tabs"><button class="selected" id="conversation">Conversation</button><button id="timeline">Timeline</button><div class="spacer"></div><a id="customer" target="_blank" rel="noopener">Customer chat ↗</a></div>
+<section id="thread"></section>
+<form id="compose"><input required maxlength="2000" aria-label="Message" placeholder="Take over to reply" disabled><button class="primary" disabled>Send</button></form>
+</article>
+</div>
+<p class="foot">Rescued % counts confirmed non-return outcomes across all cases. Final courier delivery is tracked separately by the TMS.</p>
+</section>
+<section id="phone" hidden>
+<div class="row"><div class="avatar">D</div><div><h2>Delivery support</h2><small id="order"></small></div></div>
+<section id="chat"></section><div id="quick"></div>
+<form id="send"><input required maxlength="2000" aria-label="Customer message" placeholder="Type a message…" autocomplete="off"><button class="primary">Send</button></form>
+<p class="foot">Reply STOP to opt out of messages about this shipment.</p>
+</section>
+</main>
+<dialog><form id="login"><h2>Open live queue</h2><p>Enter the operator token configured on Render.</p><input type="password" placeholder="Operator token" required autocomplete="off"><div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Sign in</button></div></form></dialog>
+</body></html>
