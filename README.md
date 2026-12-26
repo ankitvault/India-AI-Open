@@ -11,9 +11,9 @@ to the transport management system (TMS).
 | Discovery, scope, and delivery roadmap | Complete |
 | Application foundation and persistence | Complete |
 | Resilient, idempotent TMS integration | Stub tests pass, live check pending |
-| Multilingual conversation agent and eval harness | Planned |
+| Multilingual conversation agent and eval harness | Rule-based flows and offline replay available |
 | Shipment timeline and operations console | Planned |
-| Deployment, test hooks, and walkthrough | Planned |
+| Deployment, test hooks, and walkthrough | Eval routes available locally |
 
 Work is delivered in small, verified milestones. Each completed milestone is
 committed and pushed to `main` with its tests and documentation before the next
@@ -75,7 +75,7 @@ py -3.12 -m venv .venv
 
 Check GET /health at http://localhost:8000/health. Startup creates the SQLite
 file at DATABASE_PATH. Copy .env.example to .env and change the command to
---env-file .env for private settings. Evaluation routes are still pending.
+--env-file .env for private settings. Set EVAL_ENABLED=true in .env to enable the evaluation routes.
 
 ## AI usage log
 
@@ -106,3 +106,23 @@ payload needs a new confirmation. Treat the database as private customer data.
 Run one process per key. The rolling request limit is shared within a process.
 Scheduled polling, recovery of pending actions and customer-facing validation
 are still pending.
+
+## Conversation tests
+
+Run one server worker. POST /api/eval/conversations with awb and tms_api_key
+to start or resume a shipment. POST /api/eval/conversations/{id}/messages
+with text to reply. Both accept JSON. The key stays in process memory.
+After restart, repeat the start request to reconnect the stored transcript.
+These endpoints are for the sandbox only. Keep the database private because
+it contains messages and delivery addresses.
+
+Run `python evaluate.py data/raw/sample_conversations.jsonl` with the pilot
+file placed locally. The offline replay matched 300 of 300 supplied examples
+after tuning on those same examples. It uses Monday 21 December 2026 and
+assumes syntactically valid PINs are serviceable. It checks action selection,
+structured fields and basic reply patterns. It does not test live writes,
+reminder timing, translation quality or unseen phrasing.
+
+Codex helped implement and test the multilingual rules, evaluation routes
+and offline runner. The rules use no external model. Reminders, automated
+recovery of failed opt-out writes, the web chat and ops console remain open.

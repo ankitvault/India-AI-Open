@@ -106,35 +106,38 @@ class TMS:
             yield from batch["data"]
             params["page"] = batch["next_page"]
 
-    def _shipment_id(self, awb):
+    def shipment_id(self, awb):
         return f"{self.tenant}:{awb}"
 
     def poll(self, awb=None):
         added = 0
         for event in self.open_events(awb):
-            number = event["awb"]
-            sid = self._shipment_id(number)
-            language = event["customer"].get("preferred_language")
-            with connect(self.database) as db:
-                result = db.execute("""
-                    INSERT INTO shipments
-                        (id, awb, reason, customer_language, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                    ON CONFLICT(id) DO NOTHING
-                """, (sid, number, event["reason_code"], language))
-                if result.rowcount:
-                    db.execute("""
-                        INSERT INTO timeline_events (id, shipment_id, event_type, actor, created_at)
-                        VALUES (?, ?, 'ndr.opened', 'tms', CURRENT_TIMESTAMP)
-                    """, (sid, sid))
-                    added += 1
+            added += self.import_event(event)
         return added
+
+    def import_event(self, event):
+        number = event["awb"]
+        sid = self.shipment_id(number)
+        language = event["customer"].get("preferred_language")
+        with connect(self.database) as db:
+            result = db.execute("""
+                INSERT INTO shipments
+                    (id, awb, reason, customer_language, created_at, updated_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT(id) DO NOTHING
+            """, (sid, number, event["reason_code"], language))
+            if result.rowcount:
+                db.execute("""
+                    INSERT INTO timeline_events (id, shipment_id, event_type, actor, created_at)
+                    VALUES (?, ?, 'ndr.opened', 'tms', CURRENT_TIMESTAMP)
+                """, (sid, sid))
+            return result.rowcount
 
     def write(self, awb, outcome, payload, decision_id):
         """Reuse the confirmed decision ID across retries, including after restart."""
         if outcome not in OUTCOMES or not decision_id:
             raise ValueError("Expected a supported outcome and decision ID")
-        sid = self._shipment_id(awb)
+        sid = self.shipment_id(awb)
         key = sha256(json.dumps([sid, decision_id]).encode()).hexdigest()
         body = json.dumps(payload, sort_keys=True)
         with connect(self.database) as db:

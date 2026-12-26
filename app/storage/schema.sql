@@ -60,3 +60,10 @@ CREATE TABLE IF NOT EXISTS timeline_events (
 
 CREATE UNIQUE INDEX IF NOT EXISTS action_key ON actions(idempotency_key);
 CREATE INDEX IF NOT EXISTS shipment_history ON timeline_events(shipment_id, created_at);
+
+CREATE TABLE IF NOT EXISTS chat_context (
+    id TEXT PRIMARY KEY REFERENCES conversations(id),
+    lang TEXT NOT NULL,
+    city TEXT NOT NULL,
+    draft TEXT NOT NULL
+);
