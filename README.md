@@ -9,11 +9,13 @@ to the transport management system (TMS).
 | Milestone | Status |
 | --- | --- |
 | Discovery, scope, and delivery roadmap | Complete |
-| Application foundation and persistence | Planned |
+| Application foundation and persistence | Complete |
 | Resilient, idempotent TMS integration | Planned |
 | Multilingual conversation agent and eval harness | Planned |
 | Shipment timeline and operations console | Planned |
 | Deployment, test hooks, and walkthrough | Planned |
+
+Run and test the foundation with [README.foundation.md](README.foundation.md).
 
 Work is delivered in small, verified milestones. Each completed milestone is
 committed and pushed to `main` with its tests and documentation before the next
