@@ -1,9 +1,11 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, Response
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -45,6 +47,25 @@ def create_app():
     application.add_middleware(CORSMiddleware, allow_origins=origins.split(","),
                                allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
     application.include_router(desk)
+    # Serve the same client on Render when the static host is unavailable.
+    web = Path(__file__).resolve().parents[2] / "web"
+
+    @application.get("/desk", include_in_schema=False)
+    def dashboard():
+        return FileResponse(web / "index.html")
+
+    @application.get("/app.js", include_in_schema=False)
+    def script():
+        return FileResponse(web / "app.js", media_type="text/javascript")
+
+    @application.get("/style.css", include_in_schema=False)
+    def stylesheet():
+        return FileResponse(web / "style.css", media_type="text/css")
+
+    @application.get("/config.js", include_in_schema=False)
+    def config():
+        return Response("window.API_URL = location.origin", media_type="text/javascript")
+
     if Settings.from_environment().eval_enabled:
         application.include_router(router)
     application.add_api_route("/", health, methods=["GET", "HEAD"], include_in_schema=False)

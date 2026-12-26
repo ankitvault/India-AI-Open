@@ -64,3 +64,9 @@ def test_demo_resolution(desk):
     metrics = desk.get("/api/cases", headers=DEMO).json()["metrics"]
     assert metrics["contacted"] == metrics["resolved"] == 1
     assert metrics["rescued"] == 16.7
+
+
+def test_render_dashboard(desk):
+    assert "Shipment queue" in desk.get("/desk").text
+    for asset in ("/config.js", "/style.css", "/app.js?v=2"):
+        assert desk.get(asset).is_success

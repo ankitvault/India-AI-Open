@@ -1,6 +1,6 @@
 # Dellivery NDR rescue
 
-[Open the desk](https://india-ai-open-rho.vercel.app) · [Backend health](https://india-ai-open-3q8y.onrender.com/health) · [Architecture](ARCHITECTURE.md) · [Discovery](docs/discovery.md)
+[Open the desk](https://india-ai-open-rho.vercel.app) · [Direct Render desk](https://india-ai-open-3q8y.onrender.com/desk) | [Backend health](https://india-ai-open-3q8y.onrender.com/health) · [Architecture](ARCHITECTURE.md) · [Discovery](docs/discovery.md)
 
 The public demo needs no login. Select a shipment and open **Try customer chat**.
 Send "Pay online" and confirm. Return to the desk to see the write in the
