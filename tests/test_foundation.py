@@ -10,6 +10,8 @@ def test_restart_preserves_shipments(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(path))
     with TestClient(app) as client:
         assert client.get("/health").json() == {"status": "ok"}
+        assert client.get("/").json() == {"status": "ok"}
+        assert client.head("/").status_code == 200
         with connect(path) as db:
             db.execute("""INSERT INTO shipments (id, awb, created_at, updated_at)
                           VALUES ('1', 'A1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""")

@@ -47,6 +47,7 @@ def create_app():
     application.include_router(desk)
     if Settings.from_environment().eval_enabled:
         application.include_router(router)
+    application.add_api_route("/", health, methods=["GET", "HEAD"], include_in_schema=False)
     application.add_api_route("/health", health, methods=["GET"])
     return application
 
