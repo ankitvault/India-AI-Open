@@ -2,7 +2,7 @@ PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS shipments (
     id TEXT PRIMARY KEY,
-    awb TEXT NOT NULL UNIQUE,
+    awb TEXT NOT NULL,
     reason TEXT,
     status TEXT NOT NULL DEFAULT 'new',
     customer_language TEXT,
@@ -57,3 +57,6 @@ CREATE TABLE IF NOT EXISTS timeline_events (
     created_at TEXT NOT NULL,
     FOREIGN KEY (shipment_id) REFERENCES shipments(id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS action_key ON actions(idempotency_key);
+CREATE INDEX IF NOT EXISTS shipment_history ON timeline_events(shipment_id, created_at);

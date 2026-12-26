@@ -10,7 +10,7 @@ to the transport management system (TMS).
 | --- | --- |
 | Discovery, scope, and delivery roadmap | Complete |
 | Application foundation and persistence | Complete |
-| Resilient, idempotent TMS integration | Planned |
+| Resilient, idempotent TMS integration | Stub tests pass, live check pending |
 | Multilingual conversation agent and eval harness | Planned |
 | Shipment timeline and operations console | Planned |
 | Deployment, test hooks, and walkthrough | Planned |
@@ -68,7 +68,7 @@ Use Python 3.12. From the repository root in PowerShell run
 
 ```powershell
 py -3.12 -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements.txt pytest httpx
+.venv/Scripts/python.exe -m pip install -r requirements.txt pytest
 .venv/Scripts/python.exe -m pytest -q
 .venv/Scripts/python.exe -m uvicorn app.api.main:app --env-file .env.example
 ```
@@ -81,3 +81,28 @@ file at DATABASE_PATH. Copy .env.example to .env and change the command to
 
 Codex helped revise the reverted FastAPI and SQLite setup and test startup
 validation and persistence across restarts.
+Codex also implemented the TMS client and mock transport tests. The sandbox
+returned HTTP 500 during tenant creation on 26 December.
+
+## Import open NDRs
+
+Set TMS_API_KEY in the shell environment using a sandbox tenant key. Run one poll
+from the project root with the same virtual environment as above.
+
+```powershell
+.venv/Scripts/python.exe -m app.tms
+```
+
+Each poll follows next_page and records one opening event per key and AWB.
+Repeated polls skip known shipments. A second failure on the same AWB still
+needs a separate event lifecycle. Use a fresh database if you ran the first
+foundation commit, which required globally unique AWBs.
+
+Call TMS.write with an imported AWB, outcome, payload and a stable confirmation
+ID. After a timeout, replay that same decision. SQLite stores the payload and
+key before the request, so replay uses the same key after a restart. A changed
+payload needs a new confirmation. Treat the database as private customer data.
+
+Run one process per key. The rolling request limit is shared within a process.
+Scheduled polling, recovery of pending actions and customer-facing validation
+are still pending.
