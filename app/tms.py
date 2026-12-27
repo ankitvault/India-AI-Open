@@ -132,6 +132,8 @@ class TMS:
                 ON CONFLICT(id) DO NOTHING
             """, (sid, number, event["reason_code"], language))
             if result.rowcount:
+                db.execute("INSERT INTO shipment_metadata VALUES (?, ?, ?)",
+                           (sid, event.get("brand") or "", event.get("attempted_at")))
                 db.execute("""
                     INSERT INTO timeline_events (id, shipment_id, event_type, actor, created_at)
                     VALUES (?, ?, 'ndr.opened', 'tms', CURRENT_TIMESTAMP)

@@ -75,7 +75,37 @@ those examples. The runner uses Monday 21 December 2026 and accepts valid
 six-digit PINs. It checks outcomes, structured fields and basic reply patterns.
 This does not measure unseen conversations, translation quality or live delivery.
 Sandbox smoke checks covered polling, PIN lookup and an opt-out write.
-Voice, brand-specific policies and cost tracking are outside this build.
+Voice calls are outside this web pilot. On Render the RENDER=true environment
+flag enables evaluation by default. Explicit EVAL_ENABLED=false disables it.
+
+## Pilot settings and walkthrough
+
+Set BRAND_POLICIES to a JSON object keyed by the exact TMS brand name.
+For example, `{"Wakefit":{"tone":"warm","languages":["hi","en"],"actions":["reattempt","address","rto"]}}`
+adds a greeting, falls back to Hindi and routes prepaid requests to the desk.
+Defaults are neutral tone, all four languages and all four actions including
+payment-mode. STOP always applies. Existing shipments imported before brand
+metadata was added retain defaults.
+
+The cost estimate divides all outbound messages times OUTBOUND_INR plus
+PILOT_OVERHEAD_INR for the workspace by confirmed non-return writes.
+The defaults of ₹0.25 and ₹0 are illustrative. Replace them with actual
+channel costs and cohort overhead including staff and hosting. A dash means
+zero rescues. Compare to the ₹10 target and reconcile with final deliveries.
+
+For a wrong reschedule, tell ops which slot was booked and whether the TMS
+acknowledged it. Ask dispatch to hold the run, check the transcript, IST date,
+confirmation and write attempts. Have an operator reconfirm with the customer
+and coordinate correction in the TMS. The pilot cannot undo a closed write.
+Never retry a correction as a fresh booking. Add the incident to regression
+tests and audit similar cases before resuming the affected flow.
+
+Week one, compare matched brands and failure reasons against manual handling.
+Track first outreach within 30 minutes, reply rate, median time from failed
+attempt to write (import time fallback), confirmed writes, duplicate bookings,
+STOP violations, handoffs, cost and eventual courier delivery and RTO rates.
+The web chat requires sharing a private link. Creating an opening message
+does not establish that the recipient saw it.
 
 ## AI usage log
 

@@ -61,7 +61,7 @@ def owned(db, cid, tms):
 def seed(state, tms):
     for index, (reason, lang, city) in enumerate(EXAMPLES):
         awb = f"DLV{820145 + index * 13}"
-        begin(state, tms, awb, {"awb": awb, "reason_code": reason,
+        begin(state, tms, awb, {"awb": awb, "reason_code": reason, "brand": "Wakefit",
               "customer": {"preferred_language": lang}, "address": {"city": city}})
 
 
@@ -76,9 +76,11 @@ def cases(request: Request, tms=Depends(workspace)):
                           AND direction='inbound') contacted,
                    (SELECT action_type FROM actions WHERE shipment_id=s.id
                     AND status='sent' AND action_type!='opt-out' LIMIT 1) outcome,
-                   unixepoch(c.updated_at)-unixepoch(s.created_at) elapsed
+                   b.brand, (SELECT count(*) FROM messages WHERE conversation_id=c.id
+                              AND direction='outbound') outbound,
+                   max(0, unixepoch(c.updated_at)-coalesce(unixepoch(b.attempted_at),unixepoch(s.created_at))) elapsed
             FROM shipments s JOIN conversations c ON c.shipment_id=s.id
-            JOIN chat_context x ON x.id=c.id WHERE s.id GLOB ?
+            JOIN chat_context x ON x.id=c.id LEFT JOIN shipment_metadata b ON b.id=s.id WHERE s.id GLOB ?
             ORDER BY c.rowid""", (tms.tenant + ":*",)).fetchall()
     if isinstance(tms, Demo) and len(rows) < len(EXAMPLES):
         seed(state, tms)
@@ -86,10 +88,16 @@ def cases(request: Request, tms=Depends(workspace)):
     for row in rows:
         state.sessions[row["id"]] = tms
     resolved = [r for r in rows if r["outcome"]]
+    saved = sum(r["outcome"] != "rto" for r in resolved)
+    rate = float(os.getenv("OUTBOUND_INR", "0.25"))
+    overhead = float(os.getenv("PILOT_OVERHEAD_INR", "0"))
+    cost = overhead + rate * sum(r["outbound"] for r in rows)
     metrics = {
+        "cost_per_rescue": round(cost / saved, 2) if saved else None,
+        "outbound_rate": rate, "overhead": overhead,
         "contacted": sum(r["contacted"] for r in rows),
         "resolved": len(resolved),
-        "rescued": round(100 * sum(r["outcome"] != "rto" for r in resolved) / len(rows), 1) if rows else 0,
+        "rescued": round(100 * saved / len(rows), 1) if rows else 0,
         "seconds": median(r["elapsed"] for r in resolved) if resolved else None,
     }
     return {"cases": [dict(r) for r in rows], "metrics": metrics,
@@ -120,6 +128,7 @@ def takeover(cid: str, body: Takeover, tms=Depends(workspace)):
             if case["opted_out"] or case["state"] in {"closed", "pending"}:
                 raise HTTPException(409, "Case unavailable")
             db.execute("UPDATE conversations SET human_takeover=? WHERE id=?", (body.enabled, cid))
+            db.execute("UPDATE chat_context SET draft='{}' WHERE id=?", (cid,))
             audit(db, sid, "Operator joined" if body.enabled else "Agent resumed")
 
 

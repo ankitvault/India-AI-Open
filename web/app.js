@@ -48,6 +48,8 @@ async function api(path, data){
   return result
 }
 function metrics(m){
+  $('cost').textContent=m?'Estimated cost per rescue '+(m.cost_per_rescue==null?'—':'₹'+m.cost_per_rescue.toFixed(2))+
+    ' · ₹'+m.outbound_rate+' per outbound message + ₹'+m.overhead+' total overhead':''
   const values = [
     ['Contacted',m?.contacted,'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5'],
     ['Resolved',m?.resolved,'M21 12a9 9 0 1 1-9-9h3 M9 11l3 3 9-10'],
@@ -70,7 +72,7 @@ function state(c){
 }
 function queue(){
   const q=$('search').value.trim().toLowerCase(), filter=$('filter').value
-  const rows=list.filter(c=>(c.awb+' '+c.city+' '+reasons[c.reason]).toLowerCase().includes(q)
+  const rows=list.filter(c=>(c.awb+' '+c.city+' '+c.brand+' '+reasons[c.reason]).toLowerCase().includes(q)
     && (filter==='All cases'||filter===state(c)))
   $('count').textContent=rows.length
   $('queue').replaceChildren(...rows.map(c=>{
@@ -116,7 +118,7 @@ async function detail(){
   const c=list.find(r=>r.id===selected)
   if(!c)return
   $('awb').textContent=c.awb
-  $('reason').textContent=(reasons[c.reason]||c.reason)+' · '+c.city+' · '+(c.outcome||state(c))
+  $('reason').textContent=[c.brand,reasons[c.reason]||c.reason,c.city,c.outcome||state(c)].filter(Boolean).join(' · ')
   $('take').textContent=c.human_takeover?'Resume agent':'Take over'
   $('take').disabled=busy||!['Open','Human'].includes(state(c))
   $('customer').href='#chat='+c.id

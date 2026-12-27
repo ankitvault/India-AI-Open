@@ -9,3 +9,7 @@ data/raw/
 data/private/
 data/*.db*
 dist/
+pilot.zip
+*.jsonl
+contract.txt
+.sandbox

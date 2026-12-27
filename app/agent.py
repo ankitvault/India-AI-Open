@@ -77,7 +77,7 @@ def address(text, previous, city):
     text = re.sub(r"(?:pincode|pin code|pin|पिनकोड|பின்கோடு)\s*:?", "", text, flags=re.I)
     text = re.sub(r"^.*?[।.]\s+(?:it is )?", "", text.strip(), flags=re.I)
     text = re.sub(r"^(?:full )?address:\s*", "", text.strip(" ,."), flags=re.I)
-    if pin and "line1" in fields and not re.search(r"\d", text):
+    if pin and "line1" in fields and not re.search(r"\d|near |landmark|paas|पास|அருகில்", text, re.I):
         return fields
     match = re.search(r"(?:^|,\s*|\s+)(?:near |landmark\s*:?\s*)(.+)$", text, re.I)
     if match:
@@ -105,7 +105,8 @@ def respond(text, lang, reason, city, draft, today, serviceable):
 
     if is_stop(value):
         return "", {}, "opt-out"
-    if has("bekaar", "go to hell", "idiot", "useless", "pagal", "बेकार", "பயனற்ற", "தொல்லை"):
+    if has("bekaar", "go to hell", "idiot", "useless", "pagal", "बेकार", "பயனற்ற", "தொல்லை",
+           "fuck off", "stupid", "shut up", "बेवकूफ", "முட்டாள்"):
         return say(lang, "Sorry for the trouble. We'll close this chat.", "Maaf kijiye, chat band kar rahe hain.",
                    "असुविधा के लिए माफ़ करें। बातचीत यहीं समाप्त करते हैं।", "மன்னிக்கவும். உரையாடலை முடிக்கிறோம்."), {}, "close"
     if has("refund", "discount", "free delivery", "छूट", "रिफंड", "தள்ளுபடி", "பணத்தைத் திரும்ப"):
@@ -116,19 +117,20 @@ def respond(text, lang, reason, city, draft, today, serviceable):
     if has("cricket", "match", "मैच", "மேட்ச்"):
         return opening(reason, lang), {}, None
     if draft.get("ready") and re.fullmatch(
-        r"(yes(,? correct)?|confirm(ed)?|ok(ay)?|haan( sahi hai)?|हाँ(,? सही है)?|हां|ஆம்(,? சரி)?|சரி)[.!। ]*", value
+        r"(yes(,? (correct|please|confirm|do it))?|confirm(ed)?|ok(ay)?|haan( sahi hai)?|ha|ji haan|theek hai|ठीक है|हाँ(,? सही है)?|हां|ஆம்(,? சரி)?|சரி|ஆமாம்)[.!। ]*", value
     ):
         if draft["action"] != "reattempt" or valid_day(date.fromisoformat(draft["body"]["date"]), today):
             return "", draft, draft["action"]
         draft = {}
-    if value in {"no", "nope", "nahi", "नहीं", "இல்லை"} or has("don't cancel", "do not cancel", "don't return", "not prepaid"):
+    if value in {"no", "nope", "nahi", "नहीं", "இல்லை"} or has("don't cancel", "do not cancel", "don't return", "not prepaid", "cancel mat", "रद्द मत", "do not return", "not online"):
         return opening(reason, lang), {}, None
 
     action = draft.get("action")
     body = draft.get("body", {}).copy()
     day = delivery_date(value, today)
     slots = [key for key, words in SLOTS.items() if has(*words)]
-    if has("cancel", "return it", "never ordered", "not ordered", "don't want", "nahi chahiye", "wapas",
+    if has("cancel", "return it", "never ordered", "not ordered", "didn't order", "did not order",
+           "order nahi kiya", "ऑर्डर नहीं किया", "ஆர்டர் செய்யவில்லை", "do not want", "don't want", "nahi chahiye", "wapas",
            "नहीं चाहिए", "रद्द", "वापस", "ரத்து", "வேண்டாம்", "திருப்பி") or value == "return":
         action, body = "rto", {"reason": "Customer declined delivery"}
         summary = say(lang, "Return to sender", "Parcel return", "पार्सल वापस करना", "திருப்பி அனுப்புதல்")

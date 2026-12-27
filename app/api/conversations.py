@@ -8,6 +8,7 @@ import httpx
 from pydantic import BaseModel, Field, SecretStr
 
 from app.agent import is_stop, language, opening, respond, say
+from app.brands import policy, greeting
 from app.storage.database import connect
 from app.tms import TMS
 
@@ -69,7 +70,10 @@ def begin(state, tms, awb, event=None):
         tms.import_event(event)
         cid = uuid4().hex
         lang = event["customer"].get("preferred_language") or "en"
-        text = opening(event["reason_code"], lang)
+        languages, actions, tone = policy(event.get("brand"))
+        if lang not in languages:
+            lang = languages[0]
+        text = greeting(event["reason_code"], lang, actions, tone)
         with connect(path) as db:
             db.execute("""INSERT INTO conversations (id, shipment_id, created_at, updated_at)
                           VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""", (cid, sid))
@@ -94,16 +98,20 @@ def deliver(state, cid, body):
         sid = db.execute("SELECT shipment_id FROM conversations WHERE id=?", (cid,)).fetchone()[0]
     with locks[hash(sid) % len(locks)]:
         with connect(path) as db:
-            row = db.execute("""SELECT c.*, x.lang, x.city, x.draft, s.reason, s.awb
+            row = db.execute("""SELECT c.*, x.lang, x.city, x.draft, s.reason, s.awb, b.brand
                 FROM conversations c JOIN chat_context x ON x.id=c.id
-                JOIN shipments s ON s.id=c.shipment_id WHERE c.id=?""", (cid,)).fetchone()
+                JOIN shipments s ON s.id=c.shipment_id LEFT JOIN shipment_metadata b ON b.id=s.id
+                WHERE c.id=?""", (cid,)).fetchone()
             if row["opted_out"]:
                 return {"messages": []}
             record(db, cid, sid, "inbound", body.text)
             if row["human_takeover"] or row["state"] == "closed":
                 if not is_stop(body.text):
                     return {"messages": []}
+        languages, allowed, tone = policy(row["brand"])
         lang = language(body.text, row["lang"])
+        if lang not in languages:
+            lang = languages[0]
         draft = json.loads(row["draft"])
         try:
             reply, draft, action = respond(body.text, lang, row["reason"], row["city"], draft,
@@ -114,6 +122,19 @@ def deliver(state, cid, body):
             raise HTTPException(409, "Previous write unconfirmed. Retry the confirmation.")
         if action != "opt-out" and (row["state"] == "closed" or row["human_takeover"]):
             return {"messages": []}
+        if reply == opening(row["reason"], lang):
+            reply = greeting(row["reason"], lang, allowed, tone)
+        requested = action or draft.get("action")
+        if requested and requested not in {"close", "opt-out"} and requested not in allowed:
+            reply = say(lang, "An operator will review this request.", "Operator is request ko dekhenge.",
+                        "ऑपरेटर अनुरोध देखेंगे।", "உங்கள் கோரிக்கையை ஊழியர் பரிசீலிப்பார்.")
+            with connect(path) as db:
+                db.execute("UPDATE conversations SET state='review', human_takeover=1 WHERE id=?", (cid,))
+                db.execute("UPDATE chat_context SET draft='{}' WHERE id=?", (cid,))
+                db.execute("INSERT INTO timeline_events VALUES (?, ?, 'brand.review', 'system', NULL, CURRENT_TIMESTAMP)",
+                           (uuid4().hex, sid))
+                record(db, cid, sid, "outbound", reply)
+            return {"messages": replies(reply)}
         status = "active"
         if action == "close":
             status = "closed"

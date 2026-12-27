@@ -13,7 +13,8 @@ class Settings:
         path = os.getenv("DATABASE_PATH", "data/dellivery.db").strip()
         if not path or path == ":memory:":
             raise ValueError("DATABASE_PATH must point to a file")
-        flag = os.getenv("EVAL_ENABLED", "false").strip().lower()
+        default = "true" if os.getenv("RENDER") == "true" else "false"
+        flag = os.getenv("EVAL_ENABLED", default).strip().lower()
         if flag not in {"true", "false"}:
             raise ValueError("EVAL_ENABLED must be true or false")
         return cls(Path(path), flag == "true")

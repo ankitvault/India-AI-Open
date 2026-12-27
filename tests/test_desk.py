@@ -64,9 +64,30 @@ def test_demo_resolution(desk):
     metrics = desk.get("/api/cases", headers=DEMO).json()["metrics"]
     assert metrics["contacted"] == metrics["resolved"] == 1
     assert metrics["rescued"] == 16.7
+    assert metrics["cost_per_rescue"] == 2.0
 
 
 def test_render_dashboard(desk):
     assert "Shipment queue" in desk.get("/desk").text
     for asset in ("/config.js", "/style.css", "/app.js?v=2"):
         assert desk.get(asset).is_success
+
+
+def test_brand_handoff(desk, monkeypatch):
+    monkeypatch.setenv("BRAND_POLICIES", '{"Wakefit":{"tone":"warm","languages":["en"],"actions":["reattempt"]}}')
+    cid = desk.get("/api/cases", headers=DEMO).json()["cases"][2]["id"]
+    headers = {"Authorization": "Chat " + cid}
+    assert desk.get("/api/chat", headers=headers).json()["messages"][0]["text"].startswith("Hello!")
+    result = desk.post("/api/chat", headers=headers, json={"text": "pay online"})
+    assert "operator" in result.json()["messages"][0]["text"]
+    assert desk.get("/api/chat", headers=headers).json()["human"]
+
+
+def test_resume_discards_old_confirmation(desk):
+    cid = desk.get("/api/cases", headers=DEMO).json()["cases"][0]["id"]
+    headers = {"Authorization": "Chat " + cid}
+    desk.post("/api/chat", headers=headers, json={"text": "cancel"})
+    for enabled in (True, False):
+        desk.post(f"/api/cases/{cid}/takeover", headers=DEMO, json={"enabled": enabled})
+    desk.post("/api/chat", headers=headers, json={"text": "yes"})
+    assert not desk.get("/api/chat", headers=headers).json()["closed"]
